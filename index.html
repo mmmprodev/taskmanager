@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Task Manager</title>
+    <link rel="icon" href="data:,">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#eff6ff', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' },
+                        darkbg: '#0f172a',
+                        darkcard: '#1e293b',
+                        darkborder: '#334155'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 dark:bg-darkbg text-gray-800 dark:text-gray-100 transition-colors duration-200">
+
+    <!-- AUTH CONTAINER (Login / Register) -->
+    <div id="authContainer" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/80 backdrop-blur-sm">
+        <div class="bg-white dark:bg-darkcard w-full max-w-md p-8 rounded-2xl shadow-2xl border border-gray-200 dark:border-darkborder">
+            <div class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-brand-600 dark:text-brand-500 flex items-center justify-center gap-2">
+                    <i data-lucide="check-square"></i> TaskFlow AI
+                </h1>
+                <p id="authSubtitle" class="text-sm text-gray-500 dark:text-gray-400 mt-1">Tizimga kirish</p>
+            </div>
+
+            <form id="authForm" class="space-y-4">
+                <div id="fullnameField" class="hidden">
+                    <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">Ism va Familiya</label>
+                    <input type="text" id="fullnameInput" class="w-full px-4 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">Email</label>
+                    <input type="email" id="emailInput" required class="w-full px-4 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">Parol</label>
+                    <input type="password" id="passwordInput" required class="w-full px-4 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <button type="submit" id="authSubmitBtn" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg shadow-lg transition">
+                    Kirish
+                </button>
+            </form>
+
+            <div class="mt-4 text-center">
+                <button id="toggleAuthBtn" class="text-sm text-brand-500 hover:underline">
+                    Hisobingiz yo'qmi? Ro'yxatdan o'ting
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP WRAPPER -->
+    <div id="appContainer" class="hidden min-h-screen flex flex-col md:flex-row">
+        
+        <!-- SIDEBAR -->
+        <aside class="w-full md:w-64 bg-white dark:bg-darkcard border-r border-gray-200 dark:border-darkborder flex flex-col">
+            <div class="p-6 border-b border-gray-200 dark:border-darkborder flex items-center justify-between">
+                <h2 class="text-xl font-bold text-brand-600 dark:text-brand-500 flex items-center gap-2">
+                    <i data-lucide="check-square"></i> TaskFlow
+                </h2>
+                <button id="themeToggleBtn" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-darkborder">
+                    <i data-lucide="moon" class="dark:hidden"></i>
+                    <i data-lucide="sun" class="hidden dark:block"></i>
+                </button>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="flex-1 p-4 space-y-1">
+                <button data-tab="kanban" class="nav-btn active w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-500">
+                    <i data-lucide="kanban"></i> Kanban Board
+                </button>
+                <button data-tab="list" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-darkborder text-gray-600 dark:text-gray-300">
+                    <i data-lucide="list-todo"></i> Ro'yxat Ko'rinishi
+                </button>
+                <button data-tab="pomodoro" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-darkborder text-gray-600 dark:text-gray-300">
+                    <i data-lucide="timer"></i> Pomodoro Timer
+                </button>
+                <button data-tab="analytics" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-darkborder text-gray-600 dark:text-gray-300">
+                    <i data-lucide="bar-chart-2"></i> Analitika
+                </button>
+            </nav>
+
+            <!-- User Profile & Logout -->
+            <div class="p-4 border-t border-gray-200 dark:border-darkborder flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-brand-500 text-white flex items-center justify-center font-bold" id="userAvatar">U</div>
+                    <div class="truncate">
+                        <p class="text-sm font-medium truncate" id="userName">Foydalanuvchi</p>
+                        <p class="text-xs text-gray-500 truncate" id="userEmail">user@mail.com</p>
+                    </div>
+                </div>
+                <button id="logoutBtn" class="text-gray-400 hover:text-red-500 p-1">
+                    <i data-lucide="log-out"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- CONTENT AREA -->
+        <main class="flex-1 p-6 overflow-y-auto">
+            
+            <!-- HEADER / TOOLBAR -->
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold" id="pageTitle">Kanban Board</h1>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Vazifalaringizni samarali boshqaring</p>
+                </div>
+
+                <div class="flex items-center gap-3 w-full md:w-auto">
+                    <!-- Global Search -->
+                    <div class="relative flex-1 md:w-64">
+                        <i data-lucide="search" class="absolute left-3 top-2.5 w-4 h-4 text-gray-400"></i>
+                        <input type="text" id="searchInput" placeholder="Vazifani qidirish..." class="w-full pl-9 pr-4 py-2 rounded-lg bg-white dark:bg-darkcard border border-gray-200 dark:border-darkborder text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+
+                    <button id="openAddTaskModalBtn" class="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-medium text-sm transition shadow">
+                        <i data-lucide="plus"></i> Yangi Vazifa
+                    </button>
+                </div>
+            </div>
+
+            <!-- VIEW 1: KANBAN BOARD -->
+            <section id="view-kanban" class="tab-view space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    
+                    <!-- To Do Column -->
+                    <div class="bg-gray-50 dark:bg-darkcard/50 p-4 rounded-xl border border-gray-200 dark:border-darkborder">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-bold flex items-center gap-2 text-amber-500">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Bajarilishi kerak (To Do)
+                            </h3>
+                            <span id="count-todo" class="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 text-xs font-semibold">0</span>
+                        </div>
+                        <div id="col-todo" class="kanban-dropzone space-y-3 min-h-[400px]" data-status="todo"></div>
+                    </div>
+
+                    <!-- In Progress Column -->
+                    <div class="bg-gray-50 dark:bg-darkcard/50 p-4 rounded-xl border border-gray-200 dark:border-darkborder">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-bold flex items-center gap-2 text-blue-500">
+                                <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Bajarilmoqda (In Progress)
+                            </h3>
+                            <span id="count-inprogress" class="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 text-xs font-semibold">0</span>
+                        </div>
+                        <div id="col-inprogress" class="kanban-dropzone space-y-3 min-h-[400px]" data-status="inprogress"></div>
+                    </div>
+
+                    <!-- Done Column -->
+                    <div class="bg-gray-50 dark:bg-darkcard/50 p-4 rounded-xl border border-gray-200 dark:border-darkborder">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-bold flex items-center gap-2 text-emerald-500">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Bajarildi (Done)
+                            </h3>
+                            <span id="count-done" class="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">0</span>
+                        </div>
+                        <div id="col-done" class="kanban-dropzone space-y-3 min-h-[400px]" data-status="done"></div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- VIEW 2: LIST VIEW -->
+            <section id="view-list" class="tab-view hidden">
+                <div class="bg-white dark:bg-darkcard rounded-xl border border-gray-200 dark:border-darkborder overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-gray-50 dark:bg-darkbg text-gray-500 uppercase text-xs">
+                            <tr>
+                                <th class="p-4">Vazifa</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4">Muhimlik</th>
+                                <th class="p-4">Kategoriya</th>
+                                <th class="p-4">Deadline</th>
+                                <th class="p-4 text-right">Amallar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="listViewTable" class="divide-y divide-gray-200 dark:divide-darkborder"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VIEW 3: POMODORO TIMER -->
+            <section id="view-pomodoro" class="tab-view hidden flex flex-col items-center justify-center py-12">
+                <div class="bg-white dark:bg-darkcard p-8 rounded-3xl border border-gray-200 dark:border-darkborder shadow-xl text-center max-w-sm w-full">
+                    <h2 class="text-xl font-bold mb-4">Focus Timer</h2>
+                    <div class="text-6xl font-extrabold tracking-tight my-6 text-brand-600 dark:text-brand-500" id="timerDisplay">25:00</div>
+                    <div class="flex justify-center gap-4">
+                        <button id="startTimerBtn" class="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-medium shadow">Boshlash</button>
+                        <button id="resetTimerBtn" class="px-6 py-2.5 bg-gray-200 dark:bg-darkborder hover:bg-gray-300 rounded-xl font-medium">Qayta o'rnatish</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 4: ANALYTICS -->
+            <section id="view-analytics" class="tab-view hidden space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white dark:bg-darkcard p-6 rounded-xl border border-gray-200 dark:border-darkborder">
+                        <h3 class="font-bold mb-4">Vazifalar Statusi</h3>
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODAL: ADD / EDIT TASK -->
+    <div id="taskModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-gray-900/80 backdrop-blur-sm">
+        <div class="bg-white dark:bg-darkcard w-full max-w-lg p-6 rounded-2xl border border-gray-200 dark:border-darkborder shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold" id="taskModalTitle">Yangi Vazifa Yaratish</h3>
+                <button class="closeModalBtn text-gray-400 hover:text-gray-600"><i data-lucide="x"></i></button>
+            </div>
+            
+            <form id="taskForm" class="space-y-4">
+                <input type="hidden" id="taskIdInput">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">Sarlavha</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="taskTitleInput" required class="flex-1 px-3 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <button type="button" id="aiSplitBtn" class="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-medium flex items-center gap-1 shadow">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Bo'lish
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">Tavsif</label>
+                    <textarea id="taskDescInput" rows="3" class="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">Muhimlik</label>
+                        <select id="taskPriorityInput" class="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder text-sm">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                            <option value="urgent">Urgent</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">Kategoriya</label>
+                        <input type="text" id="taskCategoryInput" placeholder="Ish, Shaxsiy..." class="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">Deadline</label>
+                    <input type="date" id="taskDeadlineInput" class="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder text-sm">
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" class="closeModalBtn px-4 py-2 rounded-lg bg-gray-100 dark:bg-darkborder text-sm">Bekor qilish</button>
+                    <button type="submit" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-medium shadow">Saqlash</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: SUBTASKS & COMMENTS -->
+    <div id="subtaskModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-gray-900/80 backdrop-blur-sm">
+        <div class="bg-white dark:bg-darkcard w-full max-w-md p-6 rounded-2xl border border-gray-200 dark:border-darkborder shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold" id="subtaskModalTitle">Subtasklar (Checklist)</h3>
+                <button class="closeSubtaskModalBtn text-gray-400 hover:text-gray-600"><i data-lucide="x"></i></button>
+            </div>
+
+            <!-- Subtask list -->
+            <div id="subtaskList" class="space-y-2 mb-4 max-h-60 overflow-y-auto"></div>
+
+            <!-- Add new subtask -->
+            <form id="addSubtaskForm" class="flex gap-2">
+                <input type="text" id="newSubtaskInput" required placeholder="Yangi subtask..." class="flex-1 px-3 py-2 rounded-lg bg-gray-50 dark:bg-darkbg border border-gray-300 dark:border-darkborder text-sm">
+                <button type="submit" class="px-3 py-2 bg-brand-600 text-white rounded-lg text-sm">Qo'shish</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN JS SCRIPT -->
+    <script src="main.js"></script>
+</body>
+</html>
