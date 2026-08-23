@@ -1,5 +1,5 @@
 // --- STATE MANAGEMENT ---
-const API_URL = '/api'; // Backend bilan bitta domen/portda ishlashi uchun
+const API_URL = 'https://task0manager.pythonanywhere.com/api'; // Backend bilan bitta domen/portda ishlashi uchun
 let currentUser = JSON.parse(localStorage.getItem('user')) || null;
 let tasks = [];
 let currentTaskId = null;
