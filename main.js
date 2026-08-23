@@ -1,5 +1,5 @@
 // --- STATE MANAGEMENT ---
-const API_URL = 'https://task0manager.pythonanywhere.com/api'; // Backend bilan bitta domen/portda ishlashi uchun
+const API_URL = 'https://task0manager.pythonanywhere.com/api';
 let currentUser = JSON.parse(localStorage.getItem('user')) || null;
 let tasks = [];
 let currentTaskId = null;
@@ -16,6 +16,15 @@ document.addEventListener('DOMContentLoaded', () => {
     checkAuth();
     setupEventListeners();
 });
+
+// Global hodisalarni sozlash
+function setupEventListeners() {
+    // Search input loyihani surish va qidirish
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+        searchInput.addEventListener('input', () => renderKanban());
+    }
+}
 
 // --- AUTH LOGIC ---
 function checkAuth() {
@@ -68,7 +77,7 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
             localStorage.setItem('user', JSON.stringify(currentUser));
             checkAuth();
         } else {
-            alert(data.message || 'Xatolik yuz berdi');
+            alert(data.message || 'Xatolik yuz berdi. Email yoki parol noto‘g‘ri.');
         }
     } catch (err) {
         alert('Server bilan bog‘lanishda xatolik!');
@@ -96,7 +105,7 @@ async function loadTasks() {
     }
 }
 
-// --- RENDER KANBAN BOARD (WITH DRAG & DROP) ---
+// --- RENDER KANBAN BOARD ---
 function renderKanban() {
     const search = document.getElementById('searchInput').value.toLowerCase();
     const filtered = tasks.filter(t => t.title.toLowerCase().includes(search));
@@ -107,9 +116,7 @@ function renderKanban() {
         done: document.getElementById('col-done')
     };
 
-    // Clear columns
     Object.values(cols).forEach(col => col.innerHTML = '');
-
     const counts = { todo: 0, inprogress: 0, done: 0 };
 
     filtered.forEach(task => {
@@ -121,7 +128,6 @@ function renderKanban() {
         card.draggable = true;
         card.dataset.id = task.id;
 
-        // Drag start & end handlers
         card.addEventListener('dragstart', (e) => {
             e.dataTransfer.setData('text/plain', task.id);
             card.classList.add('opacity-50');
@@ -140,7 +146,7 @@ function renderKanban() {
 
         card.innerHTML = `
             <div class="flex justify-between items-start mb-2">
-                <span class="px-2 py-0.5 rounded text-xs font-semibold ${priorityColors[task.priority]}">${task.priority.toUpperCase()}</span>
+                <span class="px-2 py-0.5 rounded text-xs font-semibold ${priorityColors[task.priority] || priorityColors.low}">${(task.priority || 'low').toUpperCase()}</span>
                 <span class="text-xs text-gray-400">${task.category || 'General'}</span>
             </div>
             <h4 class="font-bold text-sm mb-1">${task.title}</h4>
@@ -161,7 +167,6 @@ function renderKanban() {
         if (cols[status]) cols[status].appendChild(card);
     });
 
-    // Update counts
     document.getElementById('count-todo').textContent = counts.todo || 0;
     document.getElementById('count-inprogress').textContent = counts.inprogress || 0;
     document.getElementById('count-done').textContent = counts.done || 0;
@@ -206,6 +211,7 @@ document.querySelectorAll('.kanban-dropzone').forEach(zone => {
 // --- RENDER LIST VIEW ---
 function renderListView() {
     const tbody = document.getElementById('listViewTable');
+    if (!tbody) return;
     tbody.innerHTML = '';
 
     tasks.forEach(task => {
@@ -238,6 +244,24 @@ function attachCardActionEvents() {
                 renderListView();
                 renderAnalytics();
                 await fetch(`${API_URL}/tasks/${id}`, { method: 'DELETE' });
+            }
+        };
+    });
+
+    // Edit task
+    document.querySelectorAll('.editTaskBtn').forEach(btn => {
+        btn.onclick = () => {
+            const id = btn.dataset.id;
+            const task = tasks.find(t => t.id == id);
+            if (task) {
+                document.getElementById('taskIdInput').value = task.id;
+                document.getElementById('taskTitleInput').value = task.title;
+                document.getElementById('taskDescInput').value = task.description || '';
+                document.getElementById('taskPriorityInput').value = task.priority;
+                document.getElementById('taskCategoryInput').value = task.category || '';
+                document.getElementById('taskDeadlineInput').value = task.deadline || '';
+                document.getElementById('taskModalTitle').textContent = "Vazifani Tahrirlash";
+                document.getElementById('taskModal').classList.remove('hidden');
             }
         };
     });
@@ -404,11 +428,6 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
     });
 });
 
-// Search Filter Input Listener
-document.getElementById('searchInput').addEventListener('input', () => {
-    renderKanban();
-});
-
 // Dark Mode Toggle
 document.getElementById('themeToggleBtn').addEventListener('click', () => {
     document.documentElement.classList.toggle('dark');
@@ -454,7 +473,9 @@ function updateTimerDisplay() {
 
 // --- ANALYTICS CHART.JS ---
 function renderAnalytics() {
-    const ctx = document.getElementById('statusChart').getContext('2d');
+    const canvas = document.getElementById('statusChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
     
     const counts = { todo: 0, inprogress: 0, done: 0 };
     tasks.forEach(t => counts[t.status || 'todo']++);
