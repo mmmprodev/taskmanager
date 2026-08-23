@@ -311,13 +311,23 @@ if (openAddTaskBtn) {
 }
 
 // Save Task Submit
+// Save Task Submit (TUZATILGAN QISM)
 const taskForm = document.getElementById('taskForm');
 if (taskForm) {
     taskForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+
+        if (!currentUser || !currentUser.id) {
+            alert("Siz tizimga kirmagansiz!");
+            return;
+        }
+
         const id = document.getElementById('taskIdInput').value;
+        
+        // Backend 'userId' va 'user_id' ikkalasini ham qabul qilishi uchun xavfsiz obyekt
         const taskData = {
             userId: currentUser.id,
+            user_id: currentUser.id, 
             title: document.getElementById('taskTitleInput').value,
             description: document.getElementById('taskDescInput').value,
             priority: document.getElementById('taskPriorityInput').value,
@@ -325,22 +335,43 @@ if (taskForm) {
             deadline: document.getElementById('taskDeadlineInput').value
         };
 
-        if (id) {
-            await fetch(`${API_URL}/tasks/${id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(taskData)
-            });
-        } else {
-            await fetch(`${API_URL}/tasks`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(taskData)
-            });
-        }
+        try {
+            let res;
+            if (id) {
+                // Tahrirlash (PUT)
+                res = await fetch(`${API_URL}/tasks/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(taskData)
+                });
+            } else {
+                // Yangi yaratish (POST)
+                res = await fetch(`${API_URL}/tasks`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(taskData)
+                });
+            }
 
-        document.getElementById('taskModal').classList.add('hidden');
-        await loadTasks(); // Serverga yozib bo'lingandan so'ng qayta yuklash
+            const result = await res.json();
+
+            // Agar server xatolik qaytarsa
+            if (!res.ok || result.success === false) {
+                alert("Xatolik yuz berdi: " + (result.message || "Server vazifani saqlay olmadi."));
+                return;
+            }
+
+            // Muvaffaqiyatli saqlangach:
+            document.getElementById('taskModal').classList.add('hidden');
+            document.getElementById('taskForm').reset();
+            
+            // Vazifalarni serverdan qayta yuklaymiz
+            await loadTasks();
+
+        } catch (error) {
+            console.error("Vazifa saqlashda xatolik:", error);
+            alert("Server bilan bog'lanishda xatolik yuz berdi!");
+        }
     });
 }
 
