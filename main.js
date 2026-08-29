@@ -1,4 +1,4 @@
-// --- STATE MANAGEMENT ---
+// --- 1. STATE MANAGEMENT ---
 const API_URL = 'https://task0manager.pythonanywhere.com/api';
 const API_KEY = 'AQ.Ab8RN6In8xNe_-c46tO68hgMaG4J1bFFHxfLQrea7_fYuQ0oJQ'; 
 
@@ -12,7 +12,7 @@ let timerInterval = null;
 let timeLeft = 25 * 60;
 let isTimerRunning = false;
 
-// --- HELPER: HEADERS ---
+// --- 2. HEADERS (API KEY BILAN) ---
 function getHeaders() {
     return {
         'Content-Type': 'application/json',
@@ -20,7 +20,7 @@ function getHeaders() {
     };
 }
 
-// --- INITIALIZATION ---
+// --- 3. INITIALIZATION ---
 document.addEventListener('DOMContentLoaded', () => {
     if (window.lucide) lucide.createIcons();
     checkAuth();
@@ -28,111 +28,134 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function setupEventListeners() {
+    // Qidiruv tizimi
     const searchInput = document.getElementById('searchInput');
     if (searchInput) {
-        searchInput.addEventListener('input', () => renderKanban());
+        searchInput.addEventListener('input', () => {
+            renderKanban();
+            renderListView();
+        });
+    }
+
+    // Tablar (Navigatsiya)
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            switchTab(tab);
+            
+            // Aktiv tugma dizayni
+            document.querySelectorAll('.nav-btn').forEach(b => {
+                b.classList.remove('bg-brand-50', 'dark:bg-brand-900/30', 'text-brand-600', 'dark:text-brand-500');
+                b.classList.add('text-gray-600', 'dark:text-gray-300');
+            });
+            btn.classList.add('bg-brand-50', 'dark:bg-brand-900/30', 'text-brand-600', 'dark:text-brand-500');
+            btn.classList.remove('text-gray-600', 'dark:text-gray-300');
+            
+            document.getElementById('pageTitle').textContent = btn.innerText.trim();
+        });
+    });
+
+    // Dark Mode
+    const themeBtn = document.getElementById('themeToggleBtn');
+    if (themeBtn) {
+        themeBtn.onclick = () => {
+            document.documentElement.classList.toggle('dark');
+        };
     }
 }
 
-// --- AUTH LOGIC ---
+function switchTab(tabId) {
+    document.querySelectorAll('.tab-view').forEach(view => view.classList.add('hidden'));
+    const target = document.getElementById(`view-${tabId}`);
+    if (target) target.classList.remove('hidden');
+    
+    if (tabId === 'analytics') renderAnalytics();
+}
+
+// --- 4. AUTH LOGIC ---
 function checkAuth() {
     const authContainer = document.getElementById('authContainer');
     const appContainer = document.getElementById('appContainer');
 
     if (currentUser && currentUser.id) {
-        if (authContainer) authContainer.classList.add('hidden');
-        if (appContainer) appContainer.classList.remove('hidden');
+        authContainer.classList.add('hidden');
+        appContainer.classList.remove('hidden');
         
-        const uName = document.getElementById('userName');
-        const uEmail = document.getElementById('userEmail');
-        const uAvatar = document.getElementById('userAvatar');
-
-        if (uName) uName.textContent = currentUser.fullname || 'Foydalanuvchi';
-        if (uEmail) uEmail.textContent = currentUser.email || '';
-        if (uAvatar) uAvatar.textContent = (currentUser.fullname || 'U')[0].toUpperCase();
+        document.getElementById('userName').textContent = currentUser.fullname || 'Foydalanuvchi';
+        document.getElementById('userEmail').textContent = currentUser.email || '';
+        document.getElementById('userAvatar').textContent = (currentUser.fullname || 'U')[0].toUpperCase();
         
         loadTasks();
     } else {
-        if (authContainer) authContainer.classList.remove('hidden');
-        if (appContainer) appContainer.classList.add('hidden');
+        authContainer.classList.remove('hidden');
+        appContainer.classList.add('hidden');
     }
 }
 
-// Auth Form Toggle
 let isRegistering = false;
-const toggleBtn = document.getElementById('toggleAuthBtn');
-if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
+const toggleAuthBtn = document.getElementById('toggleAuthBtn');
+if (toggleAuthBtn) {
+    toggleAuthBtn.addEventListener('click', () => {
         isRegistering = !isRegistering;
-        document.getElementById('fullnameField')?.classList.toggle('hidden', !isRegistering);
+        document.getElementById('fullnameField').classList.toggle('hidden', !isRegistering);
         document.getElementById('authSubtitle').textContent = isRegistering ? "Yangi hisob yaratish" : "Tizimga kirish";
         document.getElementById('authSubmitBtn').textContent = isRegistering ? "Ro'yxatdan o'tish" : "Kirish";
-        toggleBtn.textContent = isRegistering ? "Hisobingiz bormi? Kirish" : "Hisobingiz yo'qmi? Ro'yxatdan o'ting";
+        toggleAuthBtn.textContent = isRegistering ? "Hisobingiz bormi? Kirish" : "Hisobingiz yo'qmi? Ro'yxatdan o'ting";
     });
 }
 
-const authForm = document.getElementById('authForm');
-if (authForm) {
-    authForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const email = document.getElementById('emailInput').value;
-        const password = document.getElementById('passwordInput').value;
-        const fullname = document.getElementById('fullnameInput')?.value || '';
+document.getElementById('authForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('emailInput').value;
+    const password = document.getElementById('passwordInput').value;
+    const fullname = document.getElementById('fullnameInput').value;
 
-        const endpoint = isRegistering ? '/register' : '/login';
-        const payload = isRegistering ? { fullname, email, password } : { email, password };
+    const endpoint = isRegistering ? '/register' : '/login';
+    const payload = isRegistering ? { fullname, email, password } : { email, password };
 
-        try {
-            const res = await fetch(`${API_URL}${endpoint}`, {
-                method: 'POST',
-                headers: getHeaders(),
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-
-            if (data.success) {
-                currentUser = data.user;
-                localStorage.setItem('user', JSON.stringify(currentUser));
-                checkAuth();
-            } else {
-                alert(data.message || 'Xatolik!');
-            }
-        } catch (err) {
-            alert('Server bilan bog‘lanishda xatolik!');
-        }
-    });
-}
-
-const logoutBtn = document.getElementById('logoutBtn');
-if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
-        localStorage.removeItem('user');
-        currentUser = null;
-        checkAuth();
-    });
-}
-
-// --- API TASKS LOGIC ---
-async function loadTasks() {
-    if (!currentUser || !currentUser.id) return;
     try {
-        const res = await fetch(`${API_URL}/tasks/${currentUser.id}`, {
-            headers: getHeaders()
+        const res = await fetch(`${API_URL}${endpoint}`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(payload)
         });
+        const data = await res.json();
+
+        if (data.success) {
+            currentUser = data.user;
+            localStorage.setItem('user', JSON.stringify(currentUser));
+            checkAuth();
+        } else {
+            alert(data.message);
+        }
+    } catch (err) {
+        alert('Ulanishda xatolik!');
+    }
+});
+
+document.getElementById('logoutBtn').onclick = () => {
+    localStorage.removeItem('user');
+    currentUser = null;
+    checkAuth();
+};
+
+// --- 5. TASKS API LOGIC ---
+async function loadTasks() {
+    if (!currentUser) return;
+    try {
+        const res = await fetch(`${API_URL}/tasks/${currentUser.id}`, { headers: getHeaders() });
         const data = await res.json();
         tasks = Array.isArray(data) ? data : [];
         renderKanban();
         renderListView();
-        renderAnalytics();
     } catch (err) {
-        console.error('Vazifalarni yuklashda xatolik:', err);
+        console.error("Vazifalarni yuklashda xato:", err);
     }
 }
 
-// --- RENDER KANBAN BOARD ---
+// --- 6. RENDER KANBAN ---
 function renderKanban() {
-    const searchInput = document.getElementById('searchInput');
-    const search = (searchInput?.value || '').toLowerCase();
+    const search = document.getElementById('searchInput').value.toLowerCase();
     const filtered = tasks.filter(t => (t.title || '').toLowerCase().includes(search));
 
     const cols = {
@@ -141,12 +164,12 @@ function renderKanban() {
         done: document.getElementById('col-done')
     };
 
-    Object.values(cols).forEach(col => { if (col) col.innerHTML = ''; });
+    Object.values(cols).forEach(c => c.innerHTML = '');
     const counts = { todo: 0, inprogress: 0, done: 0 };
 
     filtered.forEach(task => {
         let status = (task.status || 'todo').toLowerCase();
-        if (status === 'in_progress' || status === 'in-progress') status = 'inprogress';
+        if (status.includes('progress')) status = 'inprogress';
         if (!cols[status]) status = 'todo';
         counts[status]++;
 
@@ -155,12 +178,6 @@ function renderKanban() {
         card.draggable = true;
         card.dataset.id = task.id;
 
-        card.addEventListener('dragstart', (e) => {
-            e.dataTransfer.setData('text/plain', task.id);
-            card.classList.add('opacity-50');
-        });
-        card.addEventListener('dragend', () => card.classList.remove('opacity-50'));
-
         const priorityColors = {
             low: 'bg-gray-100 text-gray-600',
             medium: 'bg-blue-100 text-blue-600',
@@ -168,49 +185,50 @@ function renderKanban() {
             urgent: 'bg-red-100 text-red-600'
         };
 
-        const subtasksCount = task.subtasks ? task.subtasks.length : 0;
-        const completedSubtasks = task.subtasks ? task.subtasks.filter(s => s.is_completed).length : 0;
-        const priorityKey = (task.priority || 'medium').toLowerCase();
+        const completed = task.subtasks ? task.subtasks.filter(s => s.is_completed).length : 0;
+        const total = task.subtasks ? task.subtasks.length : 0;
 
         card.innerHTML = `
-            <div class="flex justify-between items-start mb-2">
-                <span class="px-2 py-0.5 rounded text-xs font-semibold ${priorityColors[priorityKey] || priorityColors.medium}">${priorityKey.toUpperCase()}</span>
-                <span class="text-xs text-gray-400">${task.category || 'General'}</span>
+            <div class="flex justify-between mb-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${priorityColors[task.priority] || priorityColors.medium}">${task.priority}</span>
+                <span class="text-[10px] text-gray-400">${task.category || 'General'}</span>
             </div>
-            <h4 class="font-bold text-sm mb-1">${task.title || ''}</h4>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-3 line-clamp-2">${task.description || ''}</p>
-            <div class="flex items-center justify-between text-xs text-gray-400 pt-2 border-t border-gray-100 dark:border-darkborder">
-                <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${task.deadline || '-'}</span>
+            <h4 class="font-bold text-sm mb-1">${task.title}</h4>
+            <p class="text-xs text-gray-500 line-clamp-2 mb-3">${task.description || ''}</p>
+            <div class="flex items-center justify-between text-[10px] text-gray-400 pt-2 border-t border-gray-100 dark:border-darkborder">
+                <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3 h-3"></i> ${task.deadline || '-'}</span>
                 <div class="flex items-center gap-2">
-                    <button class="openSubtaskBtn hover:text-brand-500" data-id="${task.id}"><i data-lucide="check-square" class="w-3.5 h-3.5"></i> ${completedSubtasks}/${subtasksCount}</button>
-                    <button class="editTaskBtn hover:text-blue-500" data-id="${task.id}"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
-                    <button class="deleteTaskBtn hover:text-red-500" data-id="${task.id}"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    <button class="openSubtaskBtn hover:text-brand-500" data-id="${task.id}">${completed}/${total}</button>
+                    <button class="editTaskBtn hover:text-blue-500" data-id="${task.id}"><i data-lucide="edit-3" class="w-3 h-3"></i></button>
+                    <button class="deleteTaskBtn hover:text-red-500" data-id="${task.id}"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
                 </div>
             </div>
         `;
-        if (cols[status]) cols[status].appendChild(card);
+
+        card.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', task.id));
+        cols[status].appendChild(card);
     });
 
     document.getElementById('count-todo').textContent = counts.todo;
     document.getElementById('count-inprogress').textContent = counts.inprogress;
     document.getElementById('count-done').textContent = counts.done;
-
+    
     if (window.lucide) lucide.createIcons();
-    attachCardActionEvents();
+    attachCardEvents();
 }
 
-// --- DRAG & DROP LOGIC ---
+// Drag & Drop
 document.querySelectorAll('.kanban-dropzone').forEach(zone => {
     zone.addEventListener('dragover', (e) => e.preventDefault());
     zone.addEventListener('drop', async (e) => {
         e.preventDefault();
-        const taskId = e.dataTransfer.getData('text/plain');
+        const id = e.dataTransfer.getData('text/plain');
         const newStatus = zone.dataset.status;
-        const task = tasks.find(t => t.id == taskId);
+        const task = tasks.find(t => t.id == id);
         if (task && task.status !== newStatus) {
             task.status = newStatus;
             renderKanban();
-            await fetch(`${API_URL}/tasks/${taskId}`, {
+            await fetch(`${API_URL}/tasks/${id}`, {
                 method: 'PUT',
                 headers: getHeaders(),
                 body: JSON.stringify({ status: newStatus })
@@ -219,13 +237,12 @@ document.querySelectorAll('.kanban-dropzone').forEach(zone => {
     });
 });
 
-// --- HELPER: ATTACH EVENTS ---
-function attachCardActionEvents() {
+// --- 7. TASK ACTIONS (ADD/EDIT/DELETE) ---
+function attachCardEvents() {
     document.querySelectorAll('.deleteTaskBtn').forEach(btn => {
         btn.onclick = async () => {
-            if (confirm('O\'chirilsinmi?')) {
-                const id = btn.dataset.id;
-                await fetch(`${API_URL}/tasks/${id}`, { method: 'DELETE', headers: getHeaders() });
+            if (confirm('Vazifani o\'chirasizmi?')) {
+                await fetch(`${API_URL}/tasks/${btn.dataset.id}`, { method: 'DELETE', headers: getHeaders() });
                 loadTasks();
             }
         };
@@ -234,16 +251,15 @@ function attachCardActionEvents() {
     document.querySelectorAll('.editTaskBtn').forEach(btn => {
         btn.onclick = () => {
             const task = tasks.find(t => t.id == btn.dataset.id);
-            if (task) {
-                document.getElementById('taskIdInput').value = task.id;
-                document.getElementById('taskTitleInput').value = task.title || '';
-                document.getElementById('taskDescInput').value = task.description || '';
-                document.getElementById('taskPriorityInput').value = task.priority || 'medium';
-                document.getElementById('taskCategoryInput').value = task.category || 'General';
-                document.getElementById('taskDeadlineInput').value = task.deadline || '';
-                document.getElementById('taskModalTitle').textContent = "Tahrirlash";
-                document.getElementById('taskModal').classList.remove('hidden');
-            }
+            if (!task) return;
+            document.getElementById('taskIdInput').value = task.id;
+            document.getElementById('taskTitleInput').value = task.title;
+            document.getElementById('taskDescInput').value = task.description;
+            document.getElementById('taskPriorityInput').value = task.priority;
+            document.getElementById('taskCategoryInput').value = task.category;
+            document.getElementById('taskDeadlineInput').value = task.deadline;
+            document.getElementById('taskModalTitle').textContent = "Vazifani Tahrirlash";
+            document.getElementById('taskModal').classList.remove('hidden');
         };
     });
 
@@ -252,179 +268,208 @@ function attachCardActionEvents() {
     });
 }
 
-// --- SAVE TASK ---
-const taskForm = document.getElementById('taskForm');
-if (taskForm) {
-    taskForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = document.getElementById('taskIdInput').value;
-        const taskData = {
-            user_id: currentUser.id,
-            title: document.getElementById('taskTitleInput').value,
-            description: document.getElementById('taskDescInput').value,
-            priority: document.getElementById('taskPriorityInput').value,
-            category: document.getElementById('taskCategoryInput').value,
-            deadline: document.getElementById('taskDeadlineInput').value
-        };
+document.getElementById('openAddTaskModalBtn').onclick = () => {
+    document.getElementById('taskForm').reset();
+    document.getElementById('taskIdInput').value = '';
+    document.getElementById('taskModalTitle').textContent = "Yangi Vazifa";
+    document.getElementById('taskModal').classList.remove('hidden');
+};
 
-        const method = id ? 'PUT' : 'POST';
-        const url = id ? `${API_URL}/tasks/${id}` : `${API_URL}/tasks`;
+document.getElementById('taskForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('taskIdInput').value;
+    const taskData = {
+        user_id: currentUser.id,
+        title: document.getElementById('taskTitleInput').value,
+        description: document.getElementById('taskDescInput').value,
+        priority: document.getElementById('taskPriorityInput').value,
+        category: document.getElementById('taskCategoryInput').value,
+        deadline: document.getElementById('taskDeadlineInput').value
+    };
 
-        await fetch(url, { method, headers: getHeaders(), body: JSON.stringify(taskData) });
+    const method = id ? 'PUT' : 'POST';
+    const url = id ? `${API_URL}/tasks/${id}` : `${API_URL}/tasks`;
+
+    const res = await fetch(url, {
+        method,
+        headers: getHeaders(),
+        body: JSON.stringify(taskData)
+    });
+
+    if (res.ok) {
         document.getElementById('taskModal').classList.add('hidden');
         loadTasks();
-    });
-}
+    }
+});
 
-// --- SUBTASKS LOGIC ---
-function openSubtasksModal(taskId) {
-    currentTaskId = taskId;
-    const task = tasks.find(t => t.id == taskId);
-    if (!task) return;
-    document.getElementById('subtaskModalTitle').textContent = `Subtasklar: ${task.title}`;
-    renderSubtasksList(task);
-    document.getElementById('subtaskModal').classList.remove('hidden');
-}
-
-function renderSubtasksList(task) {
-    const container = document.getElementById('subtaskList');
-    container.innerHTML = '';
-    (task.subtasks || []).forEach(sub => {
-        const div = document.createElement('div');
-        div.className = 'flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-darkbg text-sm mb-1';
-        div.innerHTML = `
-            <label class="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" ${sub.is_completed ? 'checked' : ''} class="toggleSubtask" data-id="${sub.id}">
-                <span class="${sub.is_completed ? 'line-through text-gray-400' : ''}">${sub.title}</span>
-            </label>
-        `;
-        container.appendChild(div);
-    });
-
-    document.querySelectorAll('.toggleSubtask').forEach(chk => {
-        chk.onchange = async () => {
-            const is_completed = chk.checked ? 1 : 0;
-            await fetch(`${API_URL}/subtasks/${chk.dataset.id}/toggle`, {
-                method: 'PUT',
-                headers: getHeaders(),
-                body: JSON.stringify({ is_completed })
-            });
-            loadTasks();
-        };
-    });
-}
-
-const addSubtaskForm = document.getElementById('addSubtaskForm');
-if (addSubtaskForm) {
-    addSubtaskForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const input = document.getElementById('newSubtaskInput');
-        if (!input.value || !currentTaskId) return;
-        await fetch(`${API_URL}/subtasks`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({ task_id: currentTaskId, title: input.value })
-        });
-        input.value = '';
-        loadTasks();
-    });
-}
-
-// --- AI SPLIT ---
-const aiSplitBtn = document.getElementById('aiSplitBtn');
-if (aiSplitBtn) {
-    aiSplitBtn.addEventListener('click', async () => {
-        const title = document.getElementById('taskTitleInput').value;
-        if (!title) return alert('Sarlavha kiriting!');
-        aiSplitBtn.textContent = "...";
+// AI Split Funksiyasi
+document.getElementById('aiSplitBtn').onclick = async () => {
+    const title = document.getElementById('taskTitleInput').value;
+    if (!title) return alert("Avval sarlavha yozing");
+    
+    const btn = document.getElementById('aiSplitBtn');
+    btn.innerHTML = "O'ylanmoqda...";
+    
+    try {
         const res = await fetch(`${API_URL}/ai/split-task`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify({ title })
         });
         const data = await res.json();
-        if (data.success) alert("Tavsiya:\n" + data.subtasks.join("\n"));
-        aiSplitBtn.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Bo'lish`;
-        if (window.lucide) lucide.createIcons();
+        if (data.success) {
+            alert("AI Tavsiyasi:\n\n" + data.subtasks.join("\n"));
+        }
+    } catch (e) {
+        alert("AI bilan bog'lanib bo'lmadi");
+    } finally {
+        btn.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Bo'lish`;
+        lucide.createIcons();
+    }
+};
+
+// --- 8. SUBTASKS LOGIC ---
+function openSubtasksModal(taskId) {
+    currentTaskId = taskId;
+    const task = tasks.find(t => t.id == taskId);
+    document.getElementById('subtaskModalTitle').textContent = task.title;
+    renderSubtasksList(task);
+    document.getElementById('subtaskModal').classList.remove('hidden');
+}
+
+function renderSubtasksList(task) {
+    const list = document.getElementById('subtaskList');
+    list.innerHTML = '';
+    (task.subtasks || []).forEach(sub => {
+        const item = document.createElement('div');
+        item.className = "flex items-center justify-between bg-gray-50 dark:bg-darkbg p-2 rounded mb-1";
+        item.innerHTML = `
+            <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" ${sub.is_completed ? 'checked' : ''} class="subCheck" data-id="${sub.id}">
+                <span class="${sub.is_completed ? 'line-through text-gray-400' : ''}">${sub.title}</span>
+            </label>
+        `;
+        list.appendChild(item);
+    });
+
+    document.querySelectorAll('.subCheck').forEach(ch => {
+        ch.onchange = async () => {
+            await fetch(`${API_URL}/subtasks/${ch.dataset.id}/toggle`, {
+                method: 'PUT',
+                headers: getHeaders(),
+                body: JSON.stringify({ is_completed: ch.checked ? 1 : 0 })
+            });
+            loadTasks();
+        };
     });
 }
 
-// --- MODALS CLOSE ---
-document.querySelectorAll('.closeModalBtn').forEach(btn => {
-    btn.onclick = () => document.getElementById('taskModal').classList.add('hidden');
-});
-document.querySelectorAll('.closeSubtaskModalBtn').forEach(btn => {
-    btn.onclick = () => document.getElementById('subtaskModal').classList.add('hidden');
-});
+document.getElementById('addSubtaskForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('newSubtaskInput');
+    await fetch(`${API_URL}/subtasks`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ task_id: currentTaskId, title: input.value })
+    });
+    input.value = '';
+    loadTasks();
+    // Modalni yangilash uchun biroz kutamiz
+    setTimeout(() => {
+        const task = tasks.find(t => t.id == currentTaskId);
+        renderSubtasksList(task);
+    }, 300);
+};
 
-// --- LIST VIEW ---
+// --- 9. POMODORO TIMER ---
+const timerDisplay = document.getElementById('timerDisplay');
+const startBtn = document.getElementById('startTimerBtn');
+
+startBtn.onclick = () => {
+    if (isTimerRunning) {
+        clearInterval(timerInterval);
+        startBtn.textContent = "Davom etish";
+        isTimerRunning = false;
+    } else {
+        isTimerRunning = true;
+        startBtn.textContent = "To'xtatish";
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            timerDisplay.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                alert("Vaqt tugadi!");
+                resetTimer();
+            }
+        }, 1000);
+    }
+};
+
+document.getElementById('resetTimerBtn').onclick = resetTimer;
+
+function resetTimer() {
+    clearInterval(timerInterval);
+    timeLeft = 25 * 60;
+    timerDisplay.textContent = "25:00";
+    startBtn.textContent = "Boshlash";
+    isTimerRunning = false;
+}
+
+// --- 10. LIST VIEW & ANALYTICS ---
 function renderListView() {
     const tbody = document.getElementById('listViewTable');
     if (!tbody) return;
     tbody.innerHTML = '';
     tasks.forEach(task => {
         const tr = document.createElement('tr');
-        tr.className = 'border-b dark:border-darkborder text-sm hover:bg-gray-50 dark:hover:bg-darkbg';
+        tr.className = "border-b dark:border-darkborder hover:bg-gray-50 dark:hover:bg-darkcard/30";
         tr.innerHTML = `
-            <td class="p-3">${task.title}</td>
-            <td class="p-3">${task.status}</td>
-            <td class="p-3">${task.priority}</td>
-            <td class="p-3">${task.deadline || '-'}</td>
+            <td class="p-4 font-medium">${task.title}</td>
+            <td class="p-4 text-xs">${task.status}</td>
+            <td class="p-4 text-xs">${task.priority}</td>
+            <td class="p-4 text-xs">${task.category}</td>
+            <td class="p-4 text-xs">${task.deadline || '-'}</td>
+            <td class="p-4 text-right">
+                 <button onclick="deleteTaskDirect(${task.id})" class="text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </td>
         `;
         tbody.appendChild(tr);
     });
+    lucide.createIcons();
 }
 
-// --- ANALYTICS ---
+async function deleteTaskDirect(id) {
+    if (confirm('O\'chirilsinmi?')) {
+        await fetch(`${API_URL}/tasks/${id}`, { method: 'DELETE', headers: getHeaders() });
+        loadTasks();
+    }
+}
+
 function renderAnalytics() {
-    const canvas = document.getElementById('statusChart');
-    if (!canvas || !window.Chart) return;
+    const ctx = document.getElementById('statusChart').getContext('2d');
     const counts = { todo: 0, inprogress: 0, done: 0 };
     tasks.forEach(t => {
-        let st = (t.status || 'todo').toLowerCase();
-        if (st.includes('progress')) st = 'inprogress';
-        if (counts[st] !== undefined) counts[st]++;
+        let s = (t.status || 'todo').toLowerCase();
+        if (s.includes('progress')) s = 'inprogress';
+        if (counts[s] !== undefined) counts[s]++;
     });
+
     if (statusChart) statusChart.destroy();
-    statusChart = new Chart(canvas, {
+    statusChart = new Chart(ctx, {
         type: 'doughnut',
         data: {
-            labels: ['To Do', 'In Progress', 'Done'],
-            datasets: [{ data: [counts.todo, counts.inprogress, counts.done], backgroundColor: ['#f59e0b', '#3b82f6', '#10b981'] }]
-        }
+            labels: ['Kutilmoqda', 'Bajarilmoqda', 'Bajarildi'],
+            datasets: [{
+                data: [counts.todo, counts.inprogress, counts.done],
+                backgroundColor: ['#f59e0b', '#3b82f6', '#10b981']
+            }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } } }
     });
 }
 
-// --- TABS & THEME ---
-document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.onclick = () => {
-        document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
-        document.getElementById(`view-${btn.dataset.tab}`).classList.remove('hidden');
-    };
-});
-
-document.getElementById('themeToggleBtn').onclick = () => document.documentElement.classList.toggle('dark');
-
-// --- POMODORO ---
-const timerDisplay = document.getElementById('timerDisplay');
-document.getElementById('startTimerBtn').onclick = () => {
-    if (isTimerRunning) {
-        clearInterval(timerInterval);
-        isTimerRunning = false;
-    } else {
-        isTimerRunning = true;
-        timerInterval = setInterval(() => {
-            timeLeft--;
-            const m = Math.floor(timeLeft / 60);
-            const s = timeLeft % 60;
-            timerDisplay.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
-            if (timeLeft <= 0) clearInterval(timerInterval);
-        }, 1000);
-    }
-};
-document.getElementById('resetTimerBtn').onclick = () => {
-    clearInterval(timerInterval);
-    timeLeft = 25 * 60;
-    timerDisplay.textContent = "25:00";
-    isTimerRunning = false;
-};
+// Modal yopish tugmalari
+document.querySelectorAll('.closeModalBtn').forEach(b => b.onclick = () => document.getElementById('taskModal').classList.add('hidden'));
+document.querySelectorAll('.closeSubtaskModalBtn').forEach(b => b.onclick = () => document.getElementById('subtaskModal').classList.add('hidden'));
