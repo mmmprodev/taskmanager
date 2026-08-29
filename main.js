@@ -234,8 +234,7 @@ function renderListView() {
 const tbody = document.getElementById('listViewTable');
 if (!tbody) return;
 tbody.innerHTML = '';
-code
-Code
+
 tasks.forEach(task => {
     const tr = document.createElement('tr');
     tr.className = 'hover:bg-gray-50 dark:hover:bg-darkbg/50';
@@ -267,8 +266,7 @@ await fetch(${API_URL}/tasks/${id}, { method: 'DELETE' });
 }
 };
 });
-code
-Code
+
 document.querySelectorAll('.editTaskBtn').forEach(btn => {
     btn.onclick = () => {
         const id = btn.dataset.id;
@@ -305,8 +303,7 @@ const taskForm = document.getElementById('taskForm');
 if (taskForm) {
 taskForm.addEventListener('submit', async (e) => {
 e.preventDefault();
-code
-Code
+
 if (!currentUser || !currentUser.id) {
         alert("Siz tizimga kirmagansiz!");
         return;
@@ -370,8 +367,7 @@ if (aiSplitBtn) {
 aiSplitBtn.addEventListener('click', async () => {
 const title = document.getElementById('taskTitleInput').value;
 if (!title) return alert('Avval vazifa sarlavhasini kiriting!');
-code
-Code
+
 aiSplitBtn.textContent = "AI Ishlamoqda...";
     
     try {
@@ -405,8 +401,7 @@ function renderSubtasksList(task) {
 const container = document.getElementById('subtaskList');
 if (!container) return;
 container.innerHTML = '';
-code
-Code
+
 (task.subtasks || []).forEach(sub => {
     const div = document.createElement('div');
     div.className = 'flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-darkbg text-sm';
@@ -473,8 +468,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 btn.addEventListener('click', () => {
 document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('bg-brand-50', 'dark:bg-brand-900/30', 'text-brand-600', 'dark:text-brand-500'));
 btn.classList.add('bg-brand-50', 'dark:bg-brand-900/30', 'text-brand-600', 'dark:text-brand-500');
-code
-Code
+
 const tab = btn.dataset.tab;
     document.querySelectorAll('.tab-view').forEach(view => view.classList.add('hidden'));
     const targetView = document.getElementById(`view-${tab}`);
