@@ -1,6 +1,5 @@
 // --- STATE MANAGEMENT ---
 const API_URL = 'https://task0manager.pythonanywhere.com/api';
-// Siz bergan API KEY
 const API_KEY = 'AQ.Ab8RN6In8xNe_-c46tO68hgMaG4J1bFFHxfLQrea7_fYuQ0oJQ'; 
 
 let currentUser = JSON.parse(localStorage.getItem('user')) || null;
@@ -14,12 +13,10 @@ let timeLeft = 25 * 60;
 let isTimerRunning = false;
 
 // --- HELPER: HEADERS ---
-// Har bir so'rovda API keyni yuborish uchun funksiya
 function getHeaders() {
     return {
         'Content-Type': 'application/json',
-        'X-API-Key': API_KEY, // Serveringiz ushbu sarlavhani tekshirishi kerak
-        'Authorization': `Bearer ${API_KEY}` // Alternativ sifatida
+        'x-api-key': API_KEY
     };
 }
 
@@ -61,7 +58,19 @@ function checkAuth() {
     }
 }
 
-// Auth Submit
+// Auth Form Toggle
+let isRegistering = false;
+const toggleBtn = document.getElementById('toggleAuthBtn');
+if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+        isRegistering = !isRegistering;
+        document.getElementById('fullnameField')?.classList.toggle('hidden', !isRegistering);
+        document.getElementById('authSubtitle').textContent = isRegistering ? "Yangi hisob yaratish" : "Tizimga kirish";
+        document.getElementById('authSubmitBtn').textContent = isRegistering ? "Ro'yxatdan o'tish" : "Kirish";
+        toggleBtn.textContent = isRegistering ? "Hisobingiz bormi? Kirish" : "Hisobingiz yo'qmi? Ro'yxatdan o'ting";
+    });
+}
+
 const authForm = document.getElementById('authForm');
 if (authForm) {
     authForm.addEventListener('submit', async (e) => {
@@ -86,11 +95,20 @@ if (authForm) {
                 localStorage.setItem('user', JSON.stringify(currentUser));
                 checkAuth();
             } else {
-                alert(data.message || 'Xatolik yuz berdi.');
+                alert(data.message || 'Xatolik!');
             }
         } catch (err) {
             alert('Server bilan bog‘lanishda xatolik!');
         }
+    });
+}
+
+const logoutBtn = document.getElementById('logoutBtn');
+if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
+        localStorage.removeItem('user');
+        currentUser = null;
+        checkAuth();
     });
 }
 
@@ -114,7 +132,7 @@ async function loadTasks() {
 // --- RENDER KANBAN BOARD ---
 function renderKanban() {
     const searchInput = document.getElementById('searchInput');
-    const search = searchInput ? searchInput.value.toLowerCase() : '';
+    const search = (searchInput?.value || '').toLowerCase();
     const filtered = tasks.filter(t => (t.title || '').toLowerCase().includes(search));
 
     const cols = {
@@ -124,14 +142,12 @@ function renderKanban() {
     };
 
     Object.values(cols).forEach(col => { if (col) col.innerHTML = ''; });
-
     const counts = { todo: 0, inprogress: 0, done: 0 };
 
     filtered.forEach(task => {
         let status = (task.status || 'todo').toLowerCase();
         if (status === 'in_progress' || status === 'in-progress') status = 'inprogress';
         if (!cols[status]) status = 'todo';
-
         counts[status]++;
 
         const card = document.createElement('div');
@@ -146,10 +162,10 @@ function renderKanban() {
         card.addEventListener('dragend', () => card.classList.remove('opacity-50'));
 
         const priorityColors = {
-            low: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
-            medium: 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400',
-            high: 'bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-400',
-            urgent: 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400'
+            low: 'bg-gray-100 text-gray-600',
+            medium: 'bg-blue-100 text-blue-600',
+            high: 'bg-orange-100 text-orange-600',
+            urgent: 'bg-red-100 text-red-600'
         };
 
         const subtasksCount = task.subtasks ? task.subtasks.length : 0;
@@ -164,11 +180,9 @@ function renderKanban() {
             <h4 class="font-bold text-sm mb-1">${task.title || ''}</h4>
             <p class="text-xs text-gray-500 dark:text-gray-400 mb-3 line-clamp-2">${task.description || ''}</p>
             <div class="flex items-center justify-between text-xs text-gray-400 pt-2 border-t border-gray-100 dark:border-darkborder">
-                <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${task.deadline || 'Sana yo\'q'}</span>
+                <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${task.deadline || '-'}</span>
                 <div class="flex items-center gap-2">
-                    <button class="openSubtaskBtn hover:text-brand-500 flex items-center gap-1" data-id="${task.id}">
-                        <i data-lucide="check-square" class="w-3.5 h-3.5"></i> ${completedSubtasks}/${subtasksCount}
-                    </button>
+                    <button class="openSubtaskBtn hover:text-brand-500" data-id="${task.id}"><i data-lucide="check-square" class="w-3.5 h-3.5"></i> ${completedSubtasks}/${subtasksCount}</button>
                     <button class="editTaskBtn hover:text-blue-500" data-id="${task.id}"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
                     <button class="deleteTaskBtn hover:text-red-500" data-id="${task.id}"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                 </div>
@@ -185,14 +199,13 @@ function renderKanban() {
     attachCardActionEvents();
 }
 
-// Drag & Drop
+// --- DRAG & DROP LOGIC ---
 document.querySelectorAll('.kanban-dropzone').forEach(zone => {
     zone.addEventListener('dragover', (e) => e.preventDefault());
     zone.addEventListener('drop', async (e) => {
         e.preventDefault();
         const taskId = e.dataTransfer.getData('text/plain');
         const newStatus = zone.dataset.status;
-
         const task = tasks.find(t => t.id == taskId);
         if (task && task.status !== newStatus) {
             task.status = newStatus;
@@ -206,14 +219,47 @@ document.querySelectorAll('.kanban-dropzone').forEach(zone => {
     });
 });
 
-// Save/Edit Task
+// --- HELPER: ATTACH EVENTS ---
+function attachCardActionEvents() {
+    document.querySelectorAll('.deleteTaskBtn').forEach(btn => {
+        btn.onclick = async () => {
+            if (confirm('O\'chirilsinmi?')) {
+                const id = btn.dataset.id;
+                await fetch(`${API_URL}/tasks/${id}`, { method: 'DELETE', headers: getHeaders() });
+                loadTasks();
+            }
+        };
+    });
+
+    document.querySelectorAll('.editTaskBtn').forEach(btn => {
+        btn.onclick = () => {
+            const task = tasks.find(t => t.id == btn.dataset.id);
+            if (task) {
+                document.getElementById('taskIdInput').value = task.id;
+                document.getElementById('taskTitleInput').value = task.title || '';
+                document.getElementById('taskDescInput').value = task.description || '';
+                document.getElementById('taskPriorityInput').value = task.priority || 'medium';
+                document.getElementById('taskCategoryInput').value = task.category || 'General';
+                document.getElementById('taskDeadlineInput').value = task.deadline || '';
+                document.getElementById('taskModalTitle').textContent = "Tahrirlash";
+                document.getElementById('taskModal').classList.remove('hidden');
+            }
+        };
+    });
+
+    document.querySelectorAll('.openSubtaskBtn').forEach(btn => {
+        btn.onclick = () => openSubtasksModal(btn.dataset.id);
+    });
+}
+
+// --- SAVE TASK ---
 const taskForm = document.getElementById('taskForm');
 if (taskForm) {
     taskForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = document.getElementById('taskIdInput').value;
         const taskData = {
-            user_id: currentUser.id, 
+            user_id: currentUser.id,
             title: document.getElementById('taskTitleInput').value,
             description: document.getElementById('taskDescInput').value,
             priority: document.getElementById('taskPriorityInput').value,
@@ -221,65 +267,164 @@ if (taskForm) {
             deadline: document.getElementById('taskDeadlineInput').value
         };
 
-        try {
-            const method = id ? 'PUT' : 'POST';
-            const url = id ? `${API_URL}/tasks/${id}` : `${API_URL}/tasks`;
-            
-            const res = await fetch(url, {
-                method: method,
-                headers: getHeaders(),
-                body: JSON.stringify(taskData)
-            });
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `${API_URL}/tasks/${id}` : `${API_URL}/tasks`;
 
-            if (res.ok) {
-                document.getElementById('taskModal').classList.add('hidden');
-                loadTasks();
-            }
-        } catch (error) {
-            alert("Xatolik yuz berdi!");
-        }
+        await fetch(url, { method, headers: getHeaders(), body: JSON.stringify(taskData) });
+        document.getElementById('taskModal').classList.add('hidden');
+        loadTasks();
     });
 }
 
-// AI Split Task (Sizning API keyingizdan foydalanadi)
+// --- SUBTASKS LOGIC ---
+function openSubtasksModal(taskId) {
+    currentTaskId = taskId;
+    const task = tasks.find(t => t.id == taskId);
+    if (!task) return;
+    document.getElementById('subtaskModalTitle').textContent = `Subtasklar: ${task.title}`;
+    renderSubtasksList(task);
+    document.getElementById('subtaskModal').classList.remove('hidden');
+}
+
+function renderSubtasksList(task) {
+    const container = document.getElementById('subtaskList');
+    container.innerHTML = '';
+    (task.subtasks || []).forEach(sub => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-darkbg text-sm mb-1';
+        div.innerHTML = `
+            <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" ${sub.is_completed ? 'checked' : ''} class="toggleSubtask" data-id="${sub.id}">
+                <span class="${sub.is_completed ? 'line-through text-gray-400' : ''}">${sub.title}</span>
+            </label>
+        `;
+        container.appendChild(div);
+    });
+
+    document.querySelectorAll('.toggleSubtask').forEach(chk => {
+        chk.onchange = async () => {
+            const is_completed = chk.checked ? 1 : 0;
+            await fetch(`${API_URL}/subtasks/${chk.dataset.id}/toggle`, {
+                method: 'PUT',
+                headers: getHeaders(),
+                body: JSON.stringify({ is_completed })
+            });
+            loadTasks();
+        };
+    });
+}
+
+const addSubtaskForm = document.getElementById('addSubtaskForm');
+if (addSubtaskForm) {
+    addSubtaskForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newSubtaskInput');
+        if (!input.value || !currentTaskId) return;
+        await fetch(`${API_URL}/subtasks`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({ task_id: currentTaskId, title: input.value })
+        });
+        input.value = '';
+        loadTasks();
+    });
+}
+
+// --- AI SPLIT ---
+const aiSplitBtn = document.getElementById('aiSplitBtn');
 if (aiSplitBtn) {
     aiSplitBtn.addEventListener('click', async () => {
         const title = document.getElementById('taskTitleInput').value;
-        if (!title) return alert('Avval vazifa sarlavhasini kiriting!');
+        if (!title) return alert('Sarlavha kiriting!');
+        aiSplitBtn.textContent = "...";
+        const res = await fetch(`${API_URL}/ai/split-task`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({ title })
+        });
+        const data = await res.json();
+        if (data.success) alert("Tavsiya:\n" + data.subtasks.join("\n"));
+        aiSplitBtn.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Bo'lish`;
+        if (window.lucide) lucide.createIcons();
+    });
+}
 
-        aiSplitBtn.textContent = "AI tahlil qilmoqda...";
-        
-        try {
-            const res = await fetch(`${API_URL}/ai/split-task`, {
-                method: 'POST',
-                headers: getHeaders(),
-                body: JSON.stringify({ 
-                    title: title,
-                    api_key: API_KEY // Ba'zi backendlar kalitni bodyda ham kutishi mumkin
-                })
-            });
-            const data = await res.json();
-            if (data.success) {
-                alert("AI tavsiyasi:\n" + data.subtasks.join("\n"));
-            }
-        } catch (err) {
-            alert("AI xizmati vaqtincha ishlamayapti.");
-        } finally {
-            aiSplitBtn.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Bo'lish`;
-            if (window.lucide) lucide.createIcons();
+// --- MODALS CLOSE ---
+document.querySelectorAll('.closeModalBtn').forEach(btn => {
+    btn.onclick = () => document.getElementById('taskModal').classList.add('hidden');
+});
+document.querySelectorAll('.closeSubtaskModalBtn').forEach(btn => {
+    btn.onclick = () => document.getElementById('subtaskModal').classList.add('hidden');
+});
+
+// --- LIST VIEW ---
+function renderListView() {
+    const tbody = document.getElementById('listViewTable');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    tasks.forEach(task => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b dark:border-darkborder text-sm hover:bg-gray-50 dark:hover:bg-darkbg';
+        tr.innerHTML = `
+            <td class="p-3">${task.title}</td>
+            <td class="p-3">${task.status}</td>
+            <td class="p-3">${task.priority}</td>
+            <td class="p-3">${task.deadline || '-'}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// --- ANALYTICS ---
+function renderAnalytics() {
+    const canvas = document.getElementById('statusChart');
+    if (!canvas || !window.Chart) return;
+    const counts = { todo: 0, inprogress: 0, done: 0 };
+    tasks.forEach(t => {
+        let st = (t.status || 'todo').toLowerCase();
+        if (st.includes('progress')) st = 'inprogress';
+        if (counts[st] !== undefined) counts[st]++;
+    });
+    if (statusChart) statusChart.destroy();
+    statusChart = new Chart(canvas, {
+        type: 'doughnut',
+        data: {
+            labels: ['To Do', 'In Progress', 'Done'],
+            datasets: [{ data: [counts.todo, counts.inprogress, counts.done], backgroundColor: ['#f59e0b', '#3b82f6', '#10b981'] }]
         }
     });
 }
 
-// Delete Task
-async function deleteTask(id) {
-    if (confirm('O\'chirilsinmi?')) {
-        await fetch(`${API_URL}/tasks/${id}`, { 
-            method: 'DELETE',
-            headers: getHeaders() 
-        });
-        loadTasks();
-    }
-}
+// --- TABS & THEME ---
+document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.onclick = () => {
+        document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+        document.getElementById(`view-${btn.dataset.tab}`).classList.remove('hidden');
+    };
+});
 
-// Boshqa barcha funksiyalar (Pomodoro, Chart, Subtasks) o'z joyida qoladi...
+document.getElementById('themeToggleBtn').onclick = () => document.documentElement.classList.toggle('dark');
+
+// --- POMODORO ---
+const timerDisplay = document.getElementById('timerDisplay');
+document.getElementById('startTimerBtn').onclick = () => {
+    if (isTimerRunning) {
+        clearInterval(timerInterval);
+        isTimerRunning = false;
+    } else {
+        isTimerRunning = true;
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            timerDisplay.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+            if (timeLeft <= 0) clearInterval(timerInterval);
+        }, 1000);
+    }
+};
+document.getElementById('resetTimerBtn').onclick = () => {
+    clearInterval(timerInterval);
+    timeLeft = 25 * 60;
+    timerDisplay.textContent = "25:00";
+    isTimerRunning = false;
+};
